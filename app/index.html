@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<!-- Catch latency experiment - headset page (WebXR). Based on the CSE4330 HW4 index.html
+     (via reuse/web/index.html). M0: foveation scripts removed, experiment modules added. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Catch Latency Viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none;
+               font-family: system-ui, -apple-system, sans-serif; }
+  canvas { display: block; }
+  #btn { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 3;
+         background: rgba(40,40,40,.85); color: #eee; border: 1px solid #555; border-radius: 6px;
+         padding: 4px 10px; font-size: 13px; }
+  #panel { position: fixed; top: 40px; left: 50%; transform: translateX(-50%); z-index: 2;
+           width: min(92vw, 460px); max-height: calc(100% - 120px); overflow: auto;
+           background: rgba(20,20,20,.93); color: #eee; padding: 8px 12px; border-radius: 10px; font-size: 13px; }
+  #panel.hidden { display: none; }
+  .row { display: grid; grid-template-columns: 130px 1fr 70px; align-items: center; gap: 6px; margin: 3px 0; }
+  .row input[type=range] { width: 100%; }
+  .row input[type=number] { width: 66px; background: #111; color: #eee; border: 1px solid #444; border-radius: 4px; }
+  .toggles, .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0; }
+  .buttons button { background: #333; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 4px 10px; }
+  #info, #test, #remote { color: #9ab; font-size: 12px; white-space: pre-wrap; margin-top: 4px; }
+  #test { color: #cde; }
+  #msg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+         background: #000; color: #eee; font-size: 18px; z-index: 5; text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<button id="btn">Settings</button>
+<div id="panel" class="hidden">
+  <div id="sliders"></div>
+  <div class="toggles" id="toggles"></div>
+  <div class="buttons">
+    <button id="selftest">Self-test (v)</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div id="info"></div>
+  <div id="remote"></div>
+  <div id="test"></div>
+</div>
+<div id="msg"></div>
+
+<!-- order: libraries, parameters, shared modules, tasks (register in CatchTasks), self-test, main (plan §1) -->
+<script src="js/libs/three.min.js"></script>
+<script src="js/libs/VRButton.js"></script>
+<script src="js/params.js"></script>
+<script src="js/input.js"></script>
+<script src="js/delay.js"></script>
+<script src="js/hand.js"></script>
+<script src="js/trials.js"></script>
+<script src="js/logger.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/booth.js"></script>
+<script src="js/sticks.js"></script>
+<script src="js/tricatch.js"></script>
+<script src="js/selftest.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

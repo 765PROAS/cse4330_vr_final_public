@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<!-- Catch latency experiment - laptop control page. Based on the CSE4330 HW4 control.html
+     (via reuse/web/control.html). M0: new parameters; sliders may have no keys. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catch Latency Control</title>
+<style>
+  :root { --bg: #15181f; --fg: #e8eaee; --dim: #8a93a3; --line: #2c313c; --ok: #5bd18b; --bad: #ef6b6b; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px system-ui, -apple-system, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  #status { color: var(--dim); font-size: 13px; margin-bottom: 18px; }
+  #status.ok b { color: var(--ok); } #status.bad b { color: var(--bad); }
+  .row { display: grid; grid-template-columns: 150px 1fr 74px 72px; gap: 10px; align-items: center;
+         padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .row input[type=range] { width: 100%; }
+  .row input[type=number] { width: 70px; background: #0d0f14; color: var(--fg); border: 1px solid var(--line);
+                            border-radius: 4px; padding: 3px; font: inherit; font-variant-numeric: tabular-nums; }
+  .keys { color: var(--dim); font-size: 12px; text-align: right; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font-size: 11px; }
+  .toggles { display: flex; gap: 24px; margin: 16px 0; }
+  button { background: #262b36; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font: inherit; }
+  p.help { color: var(--dim); font-size: 13px; line-height: 1.5; }
+  #shown { color: var(--dim); font-size: 13px; margin: 4px 0 2px; }
+  #hs { color: var(--dim); font-size: 12px; white-space: pre-wrap; background: #0d0f14; border: 1px solid var(--line);
+        border-radius: 6px; padding: 8px 10px; margin: 0 0 14px; }
+  #exp { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; }
+  #exp h2 { font-size: 15px; margin: 0 0 6px; }
+  #plan { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #plan td, #plan th { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  #plan tr.cur td { color: var(--ok); font-weight: 600; } #plan tr.next td { color: #ffd166; }
+  #plan tr.done td { color: var(--dim); }
+  #rate button.on { background: #2f8f57; } #rate { margin-top: 8px; } #expmsg { color: var(--dim); font-size: 13px; margin-top: 6px; }
+  button:disabled, input:disabled { opacity: 0.4; }
+  /* booth mode (12-03): big controls for the 12/10 demo */
+  #booth { border: 2px solid #ffd166; border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; }
+  #booth h2 { font-size: 15px; margin: 0 0 8px; color: #ffd166; }
+  #bdelay { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #bdelay button { font-size: 26px; font-weight: 700; padding: 18px 0; }
+  #bdelay button.on { background: #2f8f57; border-color: #5bd18b; }
+  #blast { font-size: 28px; font-weight: 700; margin: 12px 0 4px; min-height: 36px; }
+  #bprog { color: var(--dim); font-size: 14px; margin-bottom: 8px; }
+  #bnext { font-size: 18px; padding: 10px 18px; }
+  #bhist { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 10px; }
+  #bhist td, #bhist th { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  @media (max-width: 520px) { .row { grid-template-columns: 1fr 74px; } .row input[type=range], .keys { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Catch Latency Control</h1>
+  <div id="status">connecting...</div>
+  <pre id="hs">headset status: (none yet)</pre>
+  <section id="booth" hidden>
+    <h2>Booth mode: nothing is recorded · one cycle = task A 1 sequence, then task B 5 throws</h2>
+    <div id="bdelay"></div>
+    <div id="blast"></div>
+    <div id="bprog"></div>
+    <button id="bnext">Next cycle (new visitor) <kbd>n</kbd></button>
+    <table id="bhist"></table>
+  </section>
+  <section id="exp">
+    <h2>Experiment: block order of <span id="who"></span></h2>
+    <table id="plan"></table>
+    <div id="rate">Block rating (did the hand feel late?):
+      <button data-r="1">1</button> <button data-r="2">2</button> <button data-r="3">3</button>
+      <button data-r="4">4</button> <button data-r="5">5</button></div>
+    <div id="expmsg"></div>
+  </section>
+  <div class="toggles" id="toggles"></div>
+  <div id="shown"></div>
+  <div id="sliders"></div>
+  <button id="reset">Reset</button>
+  <p class="help">
+    Keep this page focused and use the keys while wearing the viewer. <kbd>Shift</kbd> moves 10 steps at a time.
+    Changes reach the headset within about 0.1 s. Saving any web source reloads the headset page,
+    except while <b>Block running</b> is on: then it reloads when the block stops.
+  </p>
+</main>
+<script src="js/params.js"></script>
+<script src="js/trials.js"></script>
+<script>
+(function () {
+  const P = Object.assign({}, DEFAULTS);
+  const state = { ver: -1, pending: false, ok: false };
+  const ui = {};
+  const label = keyLabel;
+
+  const box = document.getElementById('sliders');
+  SLIDERS.forEach(([key, name, min, max, step, keys]) => {
+    const [up, down] = keys || [];
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<span>${name}</span>
+      <input type="range" min="${min}" max="${max}" step="${step}">
+      <input type="number" min="${min}" max="${max}" step="${step}">
+      <span class="keys">${keys ? `<kbd>${label(up)}</kbd> <kbd>${label(down)}</kbd>` : ''}</span>`;
+    const [range, num] = row.querySelectorAll('input');
+    ui[key] = v => { range.value = num.value = v; range.disabled = num.disabled = lockedNow(P, key); };
+    const set = v => {
+      v = Math.min(max, Math.max(min, parseFloat(v)));
+      if (!isFinite(v)) return;
+      P[key] = +v.toFixed(4); ui[key](P[key]); push();
+    };
+    range.oninput = () => set(range.value);
+    num.onchange = () => set(num.value);
+    ui[key].step = (dir, m) => { if (!lockedNow(P, key)) set(P[key] + dir * step * m); };
+    ui[key].keys = keys;
+    ui[key].row = row;
+    box.appendChild(row);
+  });
+
+  // show the shared sliders and the chosen task's ones only (TASK_OF in params.js)
+  const TASK_NAMES = ['A drop sticks', 'B 3-color catch'];
+  const showTask = () => {
+    [...SLIDERS, ...CHOICES].forEach(([key]) => {
+      const t = TASK_OF[key];
+      if (ui[key] && ui[key].row) ui[key].row.style.display = t === undefined || t === P.task ? '' : 'none';
+    });
+    document.getElementById('shown').textContent = `Settings: shared + task ${TASK_NAMES[P.task] || P.task}`;
+  };
+
+  const tbox = document.getElementById('toggles');
+  TOGGLES.forEach(([key, name, k]) => {
+    const l = document.createElement('label');
+    l.innerHTML = `<input type="checkbox"> ${name} <kbd>${label(k)}</kbd>`;
+    const cb = l.querySelector('input');
+    // booth mode: no block can be started (nothing would be recorded)
+    ui[key] = v => { cb.checked = !!v; cb.disabled = lockedNow(P, key) || (key === 'running' && !!P.booth && !P.running); };
+    // M4: a block switched on here (not from the order table) is a free block: blockNo 0
+    const setT = v => { P[key] = v; if (key === 'running' && v) { P.blockNo = 0; P.rating = 0; } refresh(); push(); };
+    cb.onchange = () => setT(cb.checked ? 1 : 0);
+    ui[key].flip = () => { if (!lockedNow(P, key)) setT(P[key] ? 0 : 1); };
+    ui[key].key = k;
+    tbox.appendChild(l);
+  });
+  CHOICES.forEach(([key, name, options, keys]) => {
+    const g = document.createElement('span');
+    g.innerHTML = `${name}: ` + options.map((o, i) =>
+      `<label><input type="radio" name="${key}"> ${o} <kbd>${keys[i]}</kbd></label>`).join(' &nbsp;');
+    const radios = [...g.querySelectorAll('input')];
+    ui[key] = v => { radios.forEach((r, i) => { r.checked = i === v; r.disabled = lockedNow(P, key); }); };
+    ui[key].pick = i => { if (lockedNow(P, key)) return; P[key] = i; ui[key](i); if (key === 'task') showTask(); push(); };
+    ui[key].row = g;
+    radios.forEach((r, i) => { r.onchange = () => ui[key].pick(i); });
+    ui[key].keys = keys;
+    tbox.appendChild(g);
+  });
+
+  // M4 (2026-12-03): the participant's 8 blocks (CatchTrials.blockOrder, plan §3.4). "Start" sends task,
+  // delay, blockNo, rating 0 and running 1 in one push; the headset ends the block itself after
+  // practiceN + trials, then the rating buttons store P.rating (the headset logs it).
+  const plan = document.getElementById('plan'), expmsg = document.getElementById('expmsg');
+  const rateBtns = [...document.querySelectorAll('#rate button')];
+  let hsRecord = null;
+  function drawPlan() {
+    const order = CatchTrials.blockOrder(P.participant);
+    document.getElementById('who').textContent = P.participant >= 1 ? `P${P.participant}` : 'pilot (= P1 order)';
+    plan.innerHTML = '<tr><th>#</th><th>task</th><th>delay</th><th>trials</th><th></th><th></th></tr>' + order.map(([task, d], i) => {
+      const n = i + 1, cur = P.blockNo === n, run = cur && P.running;
+      const cls = run ? 'cur' : n < P.blockNo || cur ? 'done' : n === P.blockNo + 1 ? 'next' : '';
+      const trials = (P.practiceN || 0) + ' + ' + (task === 'A' ? P.trialsA : P.trialsB);
+      const state = run ? `running${hsRecord ? ` · trial ${hsRecord.trial}` : ''}` : n < P.blockNo || cur ? 'started' : '';
+      return `<tr class="${cls}"><td>${n}</td><td>${task}</td><td>${d} ms</td><td>${trials}</td><td>${state}</td>` +
+        `<td><button data-n="${n}" ${P.running || P.booth ? 'disabled' : ''}>${cur || n < P.blockNo ? 'Redo' : 'Start'}</button></td></tr>`;
+    }).join('');
+    plan.querySelectorAll('button').forEach(b => { b.onclick = () => startBlock(+b.dataset.n); });
+    rateBtns.forEach(b => b.classList.toggle('on', +b.dataset.r === P.rating));
+    const waiting = hsRecord && hsRecord.awaitingRating;
+    expmsg.textContent = P.booth ? 'Booth mode is on: nothing is recorded. Switch it off (o) for the experiment.'
+      : P.running ? 'Block running: the other settings are locked. Stop with "Block running" (b).'
+      : waiting ? `Block ${hsRecord.planBlock || '(free)'} finished: type in the rating the participant says.`
+      : P.blockNo ? `Next: block ${P.blockNo + 1 <= 8 ? P.blockNo + 1 : '- (all 8 done)'}` : 'Start block 1 when the participant is ready.';
+  }
+  function startBlock(n) {
+    if (P.running || P.booth) return;
+    const [task, d] = CatchTrials.blockOrder(P.participant)[n - 1];
+    if (n <= P.blockNo && !confirm(`Block ${n} was already started. Run it again (same trials, a new block in the record)?`)) return;
+    Object.assign(P, { task: task === 'A' ? 0 : 1, delayMs: d, blockNo: n, rating: 0, running: 1 });
+    refresh(); push();
+  }
+  rateBtns.forEach(b => { b.onclick = () => { P.rating = +b.dataset.r; refresh(); push(); }; });
+
+  // booth mode (12-03): four big delay buttons, next cycle, the visitor's results (from the headset status)
+  const BOOTH_DELAYS = [0, 25, 50, 100], BOOTH_KEYS = ['z', 'x', 'c', 'v'];
+  const boothEl = document.getElementById('booth'), bdelay = document.getElementById('bdelay');
+  bdelay.innerHTML = BOOTH_DELAYS.map((d, i) => `<button data-d="${d}">${d} ms <kbd>${BOOTH_KEYS[i]}</kbd></button>`).join('');
+  const boothDelay = d => { if (lockedNow(P, 'delayMs')) return; P.delayMs = d; refresh(); push(); };
+  const boothNext = () => { if (!P.booth) return; P.boothCycle = (P.boothCycle || 0) + 1; refresh(); push(); };
+  bdelay.querySelectorAll('button').forEach(b => { b.onclick = () => boothDelay(+b.dataset.d); });
+  document.getElementById('bnext').onclick = boothNext;
+  let hsBooth = null;
+  function drawBooth() {
+    boothEl.hidden = !P.booth;
+    if (!P.booth) return;
+    bdelay.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.d === P.delayMs));
+    const b = hsBooth, name = { A: 'Task A', B: 'Task B' };
+    const last = document.getElementById('blast'), prog = document.getElementById('bprog');
+    if (!b) { last.textContent = '(waiting for the headset)'; prog.textContent = ''; return; }
+    last.textContent = b.last ? `${name[b.last.task]} · ${b.last.text} · ${b.last.delayMs} ms` : 'waiting for the first result';
+    const stage = b.stage === 'END' ? 'finished: press Next cycle' : `stage ${b.stage}${b.switching ? ` (task ${b.switching} next)` : ''}`;
+    prog.textContent = `cycle ${b.cycle} · ${stage} · task A ${b.a[0]}/${b.a[1]} · task B ${b.b[0]}/${b.b[1]}` +
+      (b.results.length ? '  |  ' + b.results.map(r => `${r.task} ${r.delayMs}: ${r.text}`).join('  ·  ') : '');
+    const ms = v => (v === null || v === undefined ? '-' : `${v} ms`);
+    document.getElementById('bhist').innerHTML = b.history.length ? '<tr><th>cycle</th><th>delay</th><th>sticks caught</th>' +
+      '<th>first stick</th><th>catches</th><th>call to grab (median)</th></tr>' + b.history.map(h =>
+        `<tr><td>${h.cycle}</td><td>${h.delays.join('→')} ms</td><td>${h.a[0]}/${h.a[1]}</td><td>${ms(h.aRt)}</td>` +
+        `<td>${h.b[0]}/${h.b[1]}</td><td>${ms(h.bMs)}</td></tr>`).join('') : '';
+  }
+  const refresh = () => { for (const k in ui) ui[k](P[k]); showTask(); drawPlan(); drawBooth(); };
+  refresh();
+
+  document.getElementById('reset').onclick = () => { Object.assign(P, DEFAULTS); refresh(); push(); };
+
+  window.addEventListener('keydown', e => {
+    if (e.target.type === 'number') return;
+    const m = e.shiftKey ? 10 : 1;
+    SLIDERS.forEach(([key]) => {
+      if (!ui[key].keys) return;
+      const [up, down] = ui[key].keys;
+      if (e.key.toLowerCase() === up.toLowerCase()) { ui[key].step(+1, m); e.preventDefault(); }
+      if (e.key.toLowerCase() === down.toLowerCase()) { ui[key].step(-1, m); e.preventDefault(); }
+    });
+    TOGGLES.forEach(([key]) => { if (e.key === ui[key].key) { ui[key].flip(); e.preventDefault(); } });
+    CHOICES.forEach(([key]) => { const i = ui[key].keys.indexOf(e.key); if (i >= 0) ui[key].pick(i); });
+    if (P.booth) {                                   // booth: z x c v = 0 / 25 / 50 / 100 ms, n = next cycle
+      const i = BOOTH_KEYS.indexOf(e.key);
+      if (i >= 0) { boothDelay(BOOTH_DELAYS[i]); e.preventDefault(); }
+      if (e.key === 'n') boothNext();
+    } else if (!P.running && e.key === 'n' && P.blockNo < 8) startBlock(P.blockNo + 1);   // n: start the next block
+  });
+
+  function push() {
+    state.pending = true;
+    fetch('api/params', { method: 'POST', body: JSON.stringify(P) })
+      .then(r => r.json()).then(s => { state.ver = s.ver; })
+      .catch(() => {}).finally(() => { state.pending = false; });
+  }
+
+  const st = document.getElementById('status');
+  async function poll() {
+    try {
+      const r = await fetch('api/params', { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const s = await r.json();
+      if (s.ver > state.ver && !state.pending) {
+        state.ver = s.ver;
+        for (const k in s.params) if (k in P) P[k] = s.params[k];
+        refresh();
+      }
+      const age = s.viewerAge;
+      if (age !== null && age < 2) { st.className = 'ok'; st.innerHTML = '<b>headset connected</b>'; }
+      else { st.className = 'bad'; st.innerHTML = `<b>no headset</b> &nbsp;adb reverse tcp:${location.port || 80} tcp:${location.port || 80}, then open http://localhost:${location.port || 80}/ on the Quest`; }
+    } catch (e) {
+      st.className = 'bad';
+      st.innerHTML = '<b>serve.py not running</b> &nbsp;start it with: python serve.py';
+    }
+    setTimeout(poll, 200);
+  }
+  poll();
+
+  // M3: headset status posted by the headset page (index.html) once a second; see the M3 guide 7.4
+  const hsBox = document.getElementById('hs');
+  async function pollStatus() {
+    try {
+      const r = await fetch('api/status', { cache: 'no-store' });
+      const j = await r.json(), s = j.status;
+      const rec = s && s.record ? s.record : null;
+      if (JSON.stringify(rec) !== JSON.stringify(hsRecord)) { hsRecord = rec; drawPlan(); }
+      const bs = s && s.booth ? s.booth : null;
+      if (JSON.stringify(bs) !== JSON.stringify(hsBooth)) { hsBooth = bs; drawBooth(); }
+      if (!s) hsBox.textContent = 'headset status: (none yet)';
+      else {
+        const a = s.audio || {};
+        hsBox.textContent =
+          `headset status (${j.age === null ? '-' : j.age.toFixed(1) + ' s ago'})
+` +
+          `  VR: ${s.presenting ? 'in VR' : 'not in VR'} · task ${s.task} · ${s.taskStatus || ''}
+` +
+          `  clock: ${s.clock} · frame rate: ${s.frameRate || '-'} Hz · frame ${s.frameMs ?? '-'} ms (max ${s.frameMsMax ?? '-'}, ${s.frames}/s)
+` +
+          `  hand: ${s.hand} · sources [${s.inputSources}] · hand seen: ${s.handValid} (${s.handSource})
+` +
+          `  grip value: ${s.grip ?? '-'} · tracking lost frames: ${s.lostFrames} · hand missing frames: ${s.missingHand}${s.emulated ? ' · position emulated' : ''}
+` +
+          `  delay: ${s.delayMs} ms · audio: ${a.state || '-'}, output latency ${a.outputLatency ?? '-'} s, words ${a.words ?? '-'}/3` +
+          (s.record ? `
+  record: ${s.record.running ? 'BLOCK RUNNING' : 'idle'} · ${s.record.participant || '-'} / ${s.record.session || '(no session)'}` +
+            ` · block ${s.record.block} trial ${s.record.trial} · sent ${s.record.sentTrials} trial lines, ${s.record.sentFrames} frames` +
+            ` · queued ${s.record.queuedTrials}/${s.record.queuedFrames}${s.record.errors ? ` · ERRORS ${s.record.errors}: ${s.record.lastError}` : ''}` : '') +
+          (s.block ? `
+  block flow: ${s.block}` : '');
+      }
+    } catch (e) { hsBox.textContent = 'headset status: serve.py not reachable'; }
+    setTimeout(pollStatus, 1000);
+  }
+  pollStatus();
+})();
+</script>
+</body>
+</html>

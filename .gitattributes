@@ -1,0 +1,17 @@
+# Text files are stored with LF. Files that run on Linux/WSL (bash, CSL, Python run by
+# cs_python) are always checked out with LF, even on Windows with core.autocrlf=true;
+# a CRLF commands.sh does not run under bash.
+* text=auto
+*.sh    text eol=lf
+*.csl   text eol=lf
+*.py    text eol=lf
+*.json  text eol=lf
+*.csv   text eol=lf
+*.md    text eol=lf
+*.js    text eol=lf
+*.html  text eol=lf
+
+*.pdf   binary
+*.png   binary
+*.npy   binary
+*.ogg   binary
