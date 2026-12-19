@@ -55,7 +55,9 @@ python analysis/export.py data/P1      # 참가자 한 명: 표, 그림, 요약 
 python analysis/metrics.py data        # 전체: 조건별 표 (analysis/tables/)
 python analysis/figures.py data        # 전체: 그림 (analysis/figures/)
 python analysis/check_delay.py data    # 넣은 지연 검증
+python analysis/study.py data --experimenter P2   # 본 실험: 75 ms 포함 성공률·신뢰구간, 곡선 모양, RT/MT (analysis/tables/main/)
 python analysis/tests/test_metrics.py   # test_onset.py, test_check_delay.py도 같은 방식 (node 필요)
+python analysis/tests/test_study.py
 ```
 
 ## 폴더
@@ -69,8 +71,12 @@ python analysis/tests/test_metrics.py   # test_onset.py, test_check_delay.py도 
 ## 현재 상태
 
 - 실험 앱과 분석 도구는 완성됐다.
-- 데이터는 실험자 본인의 파일럿뿐이다(2026-12-03, 12-06). 본 실험은 진행 예정이다.
-- 파일럿 결과는 경향으로만 읽어야 한다.
+- 본 실험(2026-12-19)은 참가자 3명이 했다. 그중 1명(P2)은 실험자다.
+  - 지연은 0/25/50/100 ms를 Williams 순서로 돌렸고, 이어서 75 ms를 더했다.
+  - 분석: `analysis/study.py`, 구현 기록 §9.11.
+- 과제 A에서 손을 옮겨 잡는 막대의 성공률은 0 → 100 ms에서 68% → 44%로 점차 내려갔다(계단형보다 직선이 더 잘 맞음).
+- 실제 손의 RT와 MT는 거의 변하지 않았다.
+- 참가자가 적으므로 경향으로 읽어야 한다.
 
 ## 출처와 라이선스
 

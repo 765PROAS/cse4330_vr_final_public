@@ -28,7 +28,7 @@
 | M3 Quest 이식 | 완료: A–D 구현(11-30), 헤드셋 첫 확인과 수정(12-02, 7.8–7.9), 컨트롤러 확인(12-03, §9.4) | 2b548fd, e554696, 1c31dbe–83c6fa3 |
 | M4 기록·제어 | 완료(2026-12-03, §8): 기록, 움직임 시작 검출, 블록 순서·잠금·평점, 지연 검증. 헤드셋 리허설 완료(12-03, §9.4), 다시 보기 검사 고침(§9.7) | 95ca4eb … e8508b2, 852c310 |
 | M5 파일럿 | 1차 완료(2026-12-03, 본인 1명, 8블록, §9.4–9.5). 판정 7항목 걸림(이동 막대 난이도, 과제 B의 RT 기준). 두 가지 손봄(12-06, §9.8: 호출 시각 무작위화, 낙하 간격 1.2 s). 재파일럿(12-06, §9.9): 과제 A 0 ms 78%로 개선, 과제 B는 색 판정 동점 6 cm·회전 0.5로 고침, B 재확인(§9.10: 0 ms 8/8, 100 ms 4/8, 예측 출발 60%) | bfe2879 … 2dd27d1, 1bef3e1 … 930f69c, 76e8185, 1358271 |
-| M6 본 실험·분석 | 분석 스크립트 완료(2026-12-03, §9.1), 실험은 아직 | 69d9ba3 |
+| M6 본 실험·분석 | 분석 스크립트(2026-12-03, §9.1). 본 실험 3명(P2 = 실험자, 12-19)과 본 실험 분석 `study.py`(75 ms, Wilson 구간, 곡선 모양, 놓친 시행 포함 RT, §9.11) | 69d9ba3, 21b15ca |
 | M7 등속 예측 (선택) | 아직 | |
 | M8 부스·영상 | 영상 조립(§9.2)·부스 모드(§9.3), Quest 녹화와 1분 영상 한국어판(§9.6), 포스터(git 밖) 완료(2026-12-03). 부스 모드 Quest 동작 확인(12-06, 사용자). 화면 공유, 부스 리허설은 아직 | 1cd45fd, 247a295, 8c6b47e |
 
@@ -9515,6 +9515,743 @@ if (process.env.SIM_CALL_JITTER !== undefined) P.callJitter = +process.env.SIM_C
 - RT 기준: A는 낙하, B는 색 호출. 예측 출발의 정의.
 - 블록 구성: 연습 2 + 6시퀀스 / 8회, 과제 순서 교대, 블록마다 평점.
 - 한계에 과제 B의 예측 출발.
+
+### 9.11 본 실험과 분석 — `analysis/study.py` (2026-12-19–20, 커밋 21b15ca)
+
+**기록.** 참가자 3명이 확정 설정(§9.8–9.9)으로 했다. 세 명 모두 90 Hz였다.
+
+| 참가자 | 세션 | 블록 | 비고 |
+|---|---|---|---|
+| P1 | `20261219_223750` | 계획 8 + 자유 A 75, B 75 | 계획 1·2는 중간에 멈춰 다시 함(마지막 것만 씀). 자유 블록 12·13(B 75)은 시작 직후 멈춰 시행 0개 |
+| P2 | `20261219_231320` | 계획 8 + 자유 A 75, B 75 | **실험자 본인.** 보고서에 밝히고, 모든 결과를 P2 없이도 낸다 |
+| P3 | `20261219_233857` | 계획 8 + 자유 B 75, A 75 | |
+
+- 지연 검증(`check_delay.py`): 분석에 쓴 30블록 모두 실측 지연이 설정값 ± 2 ms 안이다.
+- 쥐기 검사는 1개만 걸렸다(P1 블록 14, A 75 ms, 43개 중 1개가 88.9 ms).
+  - 쥐기 값은 보간하지 않고 프레임 단위로 바뀐다. 그래서 75 ms 설정은 보통 7프레임(77.8 ms) 뒤에 반영된다.
+  - 이 1개는 프레임 하나가 밀려 8프레임 뒤에 반영됐다. 검사 기준(지연 + 1프레임 = 86.1 ms)보다 2.8 ms 늦다.
+  - 75 ms가 프레임 길이(11.1 ms)의 배수가 아니어서 생긴 일이고, 지연 장치의 오류는 아니다.
+- 75 ms는 블록 순서표 밖의 자유 블록(`planBlock` 없음)으로, 계획 8블록 뒤에 했다.
+
+**무엇을, 왜.** `metrics.py`(§9.1)는 파일럿 판정용이라 세 가지가 본 실험과 맞지 않았다.
+1. 지연 단계가 `LEVELS = [0, 25, 50, 100]`로 고정되어 75 ms를 버린다.
+2. 끝까지 하지 않은 블록과, 같은 계획 블록을 다시 한 경우의 앞선 실행까지 모두 센다.
+3. 성공률을 예측 출발 등을 뺀 시행으로만 낸다.
+
+`metrics.py`는 파일럿 판정과 검사(`test_metrics.py`)가 쓰므로 그대로 두었다. 대신 본 실험용 모듈을 새로 만들었고, 시행 한 줄을 만드는 `metrics.session_trials`는 그대로 가져다 쓴다. 새로 넣은 분석은 교수님 지적(성공률이 비례인지 임계값인지 확인하고, 데이터를 과장하지 말 것)에 맞춘 것이다.
+- 성공률은 연습을 뺀 **모든** 시행으로 세고, Wilson 95% 구간을 붙인다.
+- 곡선의 모양을 세 모형(무관, 로지스틱 직선, 계단형)으로 맞춰 AIC로 비교한다.
+- RT를 놓친 시행까지 포함해 낸다.
+  - 판정 잡기 시간과 MT는 쥔 시행에서만 있다.
+  - 지연이 커져 쥐기까지 가는 시행이 줄면 느린 시도가 빠져 짧게 나온다(생존 편향, 재파일럿에서 의심, §9.10 뒤 보고서 초안).
+  - 움직임 시작은 놓친 시행에서도 잴 수 있으니, 이 RT에는 그 편향이 없다.
+- 실험자를 뺀 결과를 함께 낸다.
+
+**실행.**
+
+```bash
+python analysis/study.py data --experimenter P2      # -> analysis/tables/main/ (표 7개, summary.md, 그림 2개)
+python analysis/tests/test_study.py                  # 13 checks
+```
+
+**결과 요약** (`analysis/tables/main/summary.md`).
+
+| 조건 | 0 | 25 | 50 | 75 | 100 ms |
+|---|---|---|---|---|---|
+| A 첫 막대 | 18/18 | 18/18 | 18/18 | 18/18 | 18/18 |
+| A 이동 막대 (n = 90) | 68% | 68% | 61% | 56% | 44% |
+| A 이동 막대, P2 제외 (n = 60) | 68% | 77% | 60% | 58% | 42% |
+| B 3색 캐치 (n = 24) | 58% | 71% | 71% | 83% | 88% |
+
+- **이동 막대의 곡선 모양:** 직선이 가장 낫다.
+  - AIC는 무관 610.1, 직선 599.0, 계단형 603.3이고, 기울기 우도비 검정 p = 0.0003이다.
+  - P2를 빼도 403.2, 392.1, 395.7로 직선이 가장 낫다.
+- **과제 B:** 직선이 가장 낫지만 기울기가 양수다(p = 0.011). 빗나감(중심 25 cm 밖)이 0 ms 9회에서 100 ms 0회로 줄었다.
+  - 실제로 쥔 시각은 던진 뒤 약 1.0 s로 일정했다.
+  - 판정되는 쥐기는 Δ만큼 늦어져 물체 도착 쪽으로 밀렸다.
+- **이동 막대의 시간** (참가자 중앙값의 평균, 0 → 100 ms): RT(놓친 시행 포함) 209 → 197, MT 214 → 209, RT+MT 425 → 402, 판정 잡기 425 → 503 ms.
+  - 쥐기까지 간 비율은 78% → 82%로 비슷해, 생존 편향은 작았다.
+- **과제 B의 예측 출발:** 77%(120회 중 92회)이다.
+
+---
+
+#### 상수
+
+원문: `analysis/study.py` (커밋 21b15ca, 37–39행)
+
+```python
+CONDS = ["A_first", "A_moving", "B"]
+COND_KO = {"A_first": "A 첫 막대", "A_moving": "A 이동 막대", "B": "B 3색 캐치"}
+Z95 = 1.959964
+```
+
+| 이름 | 뜻 |
+|---|---|
+| `CONDS` | 조건 순서. `A_first` 첫 막대, `A_moving` 이동 막대, `B` 과제 B (`metrics.cond_of`와 같은 이름) |
+| `COND_KO` | 그림과 요약에 쓰는 한국어 조건 이름 |
+| `Z95` | 정규분포 97.5% 분위수(95% 양측 구간) |
+
+#### `taken_blocks(path)` — 분석에 넣을 블록 고르기
+
+역할: 세션 폴더 하나의 `trials.jsonl`에서 분석에 넣을 블록을 고른다. `block_end`가 `complete: true`인 블록만 넣는다. 같은 계획 블록(`planBlock`)을 여러 번 했으면 마지막 실행만 넣는다. 자유 블록(75 ms)은 끝까지 했으면 넣는다. `export.py`(§9.5)의 규칙과 같다.
+
+원문: `analysis/study.py` (커밋 21b15ca, 44–62행)
+
+```python
+def taken_blocks(path):
+    """Blocks of one session that count: {block: (planBlock or None, task 'A' | 'B', delayMs, rating)}.
+    Only blocks whose block_end says complete; of a planned block run more than once, the last run."""
+    lines = read_jsonl(os.path.join(path, "trials.jsonl"))
+    starts = {r["block"]: r for r in lines if r.get("type") == "block_start"}
+    rating = {}
+    for r in lines:
+        if r.get("type") in ("block_end", "rating") and r.get("rating"):
+            rating[r["block"]] = r["rating"]
+    done, last_of_plan = {}, {}
+    for r in lines:
+        if r.get("type") != "block_end" or not r.get("complete"):
+            continue
+        b, st = r["block"], starts.get(r["block"], {})
+        task = "A" if st.get("task") == "sticks" else "B"
+        done[b] = (st.get("planBlock"), task, st.get("delayMs"), rating.get(b))
+        if st.get("planBlock"):
+            last_of_plan[st["planBlock"]] = max(b, last_of_plan.get(st["planBlock"], 0))
+    return {b: v for b, v in done.items() if not v[0] or last_of_plan[v[0]] == b}
+```
+
+| 변수 | 뜻 |
+|---|---|
+| `path` | 세션 폴더 (`data/P1/20261219_223750`) |
+| `lines` | `trials.jsonl`의 모든 줄 (시행, `block_start`, `block_end`, `rating`) |
+| `starts` | 블록 번호 → `block_start` 줄 (과제, 지연, 계획 번호를 여기서 읽는다) |
+| `rating` | 블록 번호 → 평점 1–5. 뒤에 온 `rating` 줄이 이긴다 |
+| `done` | 끝까지 한 블록 → (계획 번호 또는 None, 과제 'A'/'B', 지연 ms, 평점) |
+| `last_of_plan` | 계획 번호 → 그 계획을 끝까지 한 마지막 블록 번호 |
+| 반환 | `done`에서 다시 한 계획 블록의 앞선 실행을 뺀 것 |
+
+#### `collect(path, with_pilot=False)` — 시행과 블록 모으기
+
+역할: `path` 아래의 세션들(기본은 `pilot` 폴더 제외)에서 `taken_blocks`로 고른 블록의 시행만 `metrics.session_trials`로 읽는다. 블록마다 한 줄(참가자, 계획 번호, 과제, 지연, 평점, 본시행 수)도 만든다.
+
+원문: `analysis/study.py` (커밋 21b15ca, 65–80행)
+
+```python
+def collect(path, with_pilot=False):
+    """(trials, blocks): metrics.session_trials rows of the taken blocks only, and one row per taken block."""
+    dirs = session_dirs(path)
+    if not with_pilot:
+        dirs = [d for d in dirs if "pilot" not in os.path.normpath(d).split(os.sep)]
+    trials, blocks = [], []
+    for d in dirs:
+        keep = taken_blocks(d)
+        rows = [t for t in M.session_trials(d) if t["block"] in keep]
+        trials += rows
+        part = rows[0]["participant"] if rows else os.path.basename(os.path.dirname(d))
+        for b, (plan, task, delay, rating) in sorted(keep.items()):
+            blocks.append({"participant": part, "session": os.path.basename(d), "block": b, "planBlock": plan,
+                           "task": task, "delayMs": delay, "rating": rating,
+                           "trials": sum(1 for t in rows if t["block"] == b and not t["practice"])})
+    return trials, blocks
+```
+
+| 변수 | 뜻 |
+|---|---|
+| `dirs` | 세션 폴더 목록 (`load.session_dirs`) |
+| `keep` | 그 세션의 `taken_blocks` 결과 |
+| `rows` | 고른 블록의 시행 줄. `metrics.session_trials`의 열(성공, RT, MT, 제외 이유 등) |
+| `part` | 참가자 이름 (`P1`). 시행이 없는 세션은 폴더 이름 |
+| 반환 `trials` | 모든 시행 줄 |
+| 반환 `blocks` | 블록 줄. `trials`는 연습을 뺀 시행 수 |
+
+#### `wilson(k, n, z)`, `loglik(k, n, p)` — 구간과 우도
+
+역할: `wilson`은 n번 중 k번 성공의 Wilson 점수 구간을 낸다. 성공률이 0%나 100% 근처이고 n이 작아도 구간이 0–1 안에 있다. `loglik`은 이항 로그우도(상수항 없음)이고, 아래 세 모형이 함께 쓴다.
+
+원문: `analysis/study.py` (커밋 21b15ca, 85–99행)
+
+```python
+def wilson(k, n, z=Z95):
+    """Wilson score interval (lo, hi) of k successes in n trials; (None, None) for n = 0."""
+    if n == 0:
+        return None, None
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return max(0.0, c - h), min(1.0, c + h)
+
+
+def loglik(k, n, p):
+    """Binomial log likelihood (without the constant) of counts k of n at probabilities p (arrays)."""
+    p = np.clip(np.asarray(p, float), 1e-12, 1 - 1e-12)
+    return float(np.sum(k * np.log(p) + (n - k) * np.log(1 - p)))
+```
+
+| 변수 | 뜻 |
+|---|---|
+| `k`, `n` | 성공 수, 시행 수 (배열이어도 됨) |
+| `z` | 분위수 (기본 `Z95`) |
+| `p`, `d`, `c`, `h` | 관측 비율, 분모 보정, 구간 중심, 반폭 |
+| `p` (loglik) | 각 칸의 성공 확률. log 0을 피하려고 1e-12로 자른다 |
+
+#### `fit_logistic(d, k, n)`, `fit_step(d, k, n)`, `shape(d, k, n)` — 곡선 모양 비교
+
+역할:
+- `fit_logistic`은 logit p = a + b·d를 뉴턴-랩슨으로 맞춘다.
+- `fit_step`은 측정한 지연 사이의 모든 꺾는 점 c에 대해 "c 이하 p_lo, c 초과 p_hi"를 맞추고, 우도가 가장 큰 c를 고른다.
+- `shape`는 무관(상수) 모형까지 셋을 맞춰 AIC와 기울기 우도비 검정을 낸다.
+  - 계단형은 꺾는 점도 데이터로 고르므로 모수를 3개로 센다. 2개로 세면 계단형에 유리하다.
+  - 파일럿 비교(보고서 초안)는 꺾는 점을 데이터를 보고 50/100 사이로 정해 2개로 셌다. 여기서는 고쳤다.
+
+원문: `analysis/study.py` (커밋 21b15ca, 102–151행)
+
+```python
+def fit_logistic(d, k, n, iters=100):
+    """Maximum-likelihood a, b of logit p = a + b d (Newton-Raphson). Returns (a, b, logL)."""
+    d, k, n = (np.asarray(x, float) for x in (d, k, n))
+    X = np.column_stack([np.ones_like(d), d])
+    beta = np.array([math.log((k.sum() + 0.5) / (n.sum() - k.sum() + 0.5)), 0.0])
+    for _ in range(iters):
+        p = 1 / (1 + np.exp(-X @ beta))
+        g = X.T @ (k - n * p)
+        H = (X * (n * p * (1 - p))[:, None]).T @ X
+        try:
+            step = np.linalg.solve(H, g)
+        except np.linalg.LinAlgError:
+            break
+        beta = beta + step
+        if np.abs(step).max() < 1e-10:
+            break
+    p = 1 / (1 + np.exp(-X @ beta))
+    return float(beta[0]), float(beta[1]), loglik(k, n, p)
+
+
+def fit_step(d, k, n):
+    """Best step p_lo (d <= c) / p_hi (d > c) over the cut c between measured levels.
+    Returns (c, p_lo, p_hi, logL); c is the last level of the low side."""
+    d, k, n = (np.asarray(x, float) for x in (d, k, n))
+    best = None
+    for c in sorted(set(d))[:-1]:
+        lo, hi = d <= c, d > c
+        p_lo, p_hi = k[lo].sum() / n[lo].sum(), k[hi].sum() / n[hi].sum()
+        ll = loglik(k, n, np.where(lo, p_lo, p_hi))
+        if best is None or ll > best[3]:
+            best = (float(c), float(p_lo), float(p_hi), ll)
+    return best
+
+
+def shape(d, k, n):
+    """Flat / logistic / step fits of one condition's counts per delay (see the module text)."""
+    d, k, n = (np.asarray(x, float) for x in (d, k, n))
+    p0 = k.sum() / n.sum()
+    ll0 = loglik(k, n, np.full_like(d, p0))
+    a, b, ll1 = fit_logistic(d, k, n)
+    c, p_lo, p_hi, ll2 = fit_step(d, k, n)
+    llsat = loglik(k, n, k / n)
+    aic = {"flat": 2 * 1 - 2 * ll0, "logistic": 2 * 2 - 2 * ll1, "step": 2 * 3 - 2 * ll2}
+    return {"levels": len(d), "trials": int(n.sum()), "p_flat": p0, "logL_flat": ll0,
+            "a": a, "b_per_100ms": 100 * b, "logL_logistic": ll1,
+            "step_cut_ms": c, "p_lo": p_lo, "p_hi": p_hi, "logL_step": ll2, "logL_saturated": llsat,
+            "aic_flat": aic["flat"], "aic_logistic": aic["logistic"], "aic_step": aic["step"],
+            "best": min(aic, key=aic.get),
+            # likelihood-ratio test of the logistic slope (does success depend on the delay at all), 1 df
+            "lr_slope": 2 * (ll1 - ll0), "p_slope": math.erfc(math.sqrt(max(0.0, ll1 - ll0)))}
+```
+
+| 변수 | 뜻 |
+|---|---|
+| `d`, `k`, `n` | 지연 단계별 지연(ms), 성공 수, 시행 수 |
+| `X`, `beta` | 설계 행렬 [1, d], 모수 [a, b]. 시작값은 전체 비율의 logit, 기울기 0 |
+| `g`, `H`, `step` | 우도의 기울기, 헤시안(정보 행렬), 뉴턴 한 걸음. 걸음이 1e-10보다 작으면 멈춘다 |
+| `c`, `p_lo`, `p_hi` | 계단의 꺾는 점(그 이하가 낮은 쪽), 양쪽 성공률 |
+| `ll0`, `ll1`, `ll2`, `llsat` | 무관, 직선, 계단, 포화 모형의 로그우도 |
+| `aic` | 2·모수 수 − 2·로그우도. 작을수록 낫고, 2 미만 차이는 차이로 보지 않는다 |
+| `b_per_100ms` | 100 ms당 로그 오즈 변화 |
+| `lr_slope`, `p_slope` | 직선 대 무관의 우도비 통계량과 자유도 1 카이제곱 p (= erfc(√(ll1 − ll0))) |
+| `best` | AIC가 가장 작은 모형 이름 |
+
+#### `median`, `levels_of`, `write_csv`, `pct`, `ms` — 도우미
+
+`median`은 `metrics.median`(None, NaN 제외)을 그대로 부른다. `levels_of`는 시행에 나온 지연 단계를 정렬해 돌려준다(75 ms가 여기서 들어온다). `write_csv`는 첫 줄의 열 순서에 뒤 줄에만 있는 열을 덧붙여 `metrics.write_csv`로 쓴다. `pct`, `ms`는 요약 표의 숫자 형식이다.
+
+원문: `analysis/study.py` (커밋 21b15ca, 154–161행, 248–254행, 343–348행)
+
+```python
+def median(xs):
+    return M.median(xs)
+
+
+# ---------------------------------------------------------------- tables
+
+def levels_of(trials):
+    return sorted({t["delayMs"] for t in trials if t["delayMs"] is not None})
+```
+
+```python
+def write_csv(rows, path):
+    if not rows:
+        return
+    cols = list(rows[0])
+    for r in rows:
+        cols += [k for k in r if k not in cols]
+    M.write_csv(rows, cols, path)
+```
+
+```python
+def pct(v):
+    return "-" if v is None else f"{100 * v:.0f}%"
+
+
+def ms(v):
+    return "-" if v is None else f"{v:.0f}"
+```
+
+#### `success_rows(trials, parts=None)` — 성공률 표
+
+역할: 참가자 × 조건 × 지연마다, 그리고 모두 합친 줄(`participant = "all"`)마다 성공 수, 시행 수, 성공률, Wilson 구간을 낸다. 연습만 빼고 **모든** 시행을 센다. 예측 출발도 막대를 잡았는지는 정해지기 때문이다. 합친 줄에는 참가자별 성공률의 평균과 최소·최대도 붙인다. `parts`를 주면 그 참가자만 쓴다(실험자 제외).
+
+원문: `analysis/study.py` (커밋 21b15ca, 164–185행)
+
+```python
+def success_rows(trials, parts=None):
+    """Success over every trial after practice, per participant x condition x delay and pooled ('all')."""
+    trials = [t for t in trials if not t["practice"] and (parts is None or t["participant"] in parts)]
+    out = []
+    who = sorted({t["participant"] for t in trials})
+    for c in CONDS:
+        for d in levels_of(trials):
+            for p in who + ["all"]:
+                ts = [t for t in trials if t["cond"] == c and t["delayMs"] == d and (p == "all" or t["participant"] == p)]
+                if not ts:
+                    continue
+                k, n = sum(t["success"] for t in ts), len(ts)
+                lo, hi = wilson(k, n)
+                row = {"participant": p, "cond": c, "delayMs": d, "k": k, "n": n, "success": k / n, "lo": lo, "hi": hi}
+                if p == "all":   # the mean of the participants' rates and their spread
+                    rates = [sum(t["success"] for t in ts if t["participant"] == q) / sum(1 for t in ts if t["participant"] == q)
+                             for q in who if any(t["participant"] == q for t in ts)]
+                    row["participants"] = len(rates)
+                    row["mean_of_participants"] = float(np.mean(rates))
+                    row["min_participant"], row["max_participant"] = float(min(rates)), float(max(rates))
+                out.append(row)
+    return out
+```
+
+| 변수 | 뜻 |
+|---|---|
+| `parts` | 쓸 참가자 목록 (None = 모두) |
+| `who` | 남은 참가자 |
+| `ts` | 그 칸의 시행 |
+| `k`, `n`, `lo`, `hi` | 성공 수, 시행 수, Wilson 구간 |
+| `rates` | 합친 줄에서 참가자별 성공률 |
+| 열 `mean_of_participants`, `min_participant`, `max_participant` | 참가자 성공률의 평균, 최소, 최대 |
+
+#### `shape_rows(success, label)` — 조건마다 모양 비교
+
+역할: `success_rows`의 합친 줄로 조건마다 `shape`를 부른다. 지연 단계가 3개 미만이면 건너뛴다. `label`은 "all" 또는 "without P2"다.
+
+원문: `analysis/study.py` (커밋 21b15ca, 188–197행)
+
+```python
+def shape_rows(success, label):
+    """shape() of every condition from the pooled rows of success_rows()."""
+    out = []
+    for c in CONDS:
+        rs = sorted((r for r in success if r["participant"] == "all" and r["cond"] == c), key=lambda r: r["delayMs"])
+        if len(rs) < 3:
+            continue
+        s = shape([r["delayMs"] for r in rs], [r["k"] for r in rs], [r["n"] for r in rs])
+        out.append(dict(set=label, cond=c, **s))
+    return out
+```
+
+#### `timing_rows(trials)`, `timing_slopes(timing)` — RT와 MT
+
+역할: `timing_rows`는 참가자 × 조건 × 지연마다 RT·MT 중앙값을 두 가지 기준으로 낸다.
+- 움직임이 분명한 모든 시행의 RT. 놓친 시행도 들어가므로 생존 편향이 없다.
+- 쥐기까지 간 시행(`use_rtmt`)의 RT, MT, RT+MT, 그리고 그 비율.
+
+`timing_slopes`는 참가자마다 지연에 대한 최소제곱 기울기를 100 ms당 ms로 낸다.
+
+원문: `analysis/study.py` (커밋 21b15ca, 200–235행)
+
+```python
+def timing_rows(trials):
+    """Per participant x condition x delay: RT over all trials with a clear onset (caught or missed), and
+    RT / MT / raw grab time over the trials that ended in a grab, with the share that did."""
+    out = []
+    who = sorted({t["participant"] for t in trials})
+    for c in CONDS:
+        for d in levels_of(trials):
+            for p in who:
+                ts = [t for t in trials if t["cond"] == c and t["delayMs"] == d and t["participant"] == p and t["use"]]
+                if not ts:
+                    continue
+                clear = [t for t in ts if not t["exclude"] and t["rt_ms"] is not None]
+                grab = [t for t in ts if t["use_rtmt"]]
+                out.append({"participant": p, "cond": c, "delayMs": d, "used": len(ts),
+                            "n_rt_all": len(clear), "rt_all_ms": median([t["rt_ms"] for t in clear]),
+                            "n_grab": len(grab), "grab_share": len(grab) / len(clear) if clear else None,
+                            "rt_grab_ms": median([t["rt_ms"] for t in grab]),
+                            "mt_grab_ms": median([t["mt_ms"] for t in grab]),
+                            "raw_grab_ms": median([t["raw_ms"] for t in grab])})
+    return out
+
+
+def timing_slopes(timing):
+    """Least-squares slope over the delay (ms per 100 ms of delay) of each participant's medians."""
+    out = []
+    for c in CONDS:
+        for p in sorted({r["participant"] for r in timing}):
+            rs = [r for r in timing if r["cond"] == c and r["participant"] == p]
+            if not rs:
+                continue
+            row = {"participant": p, "cond": c}
+            for k in ("rt_all_ms", "rt_grab_ms", "mt_grab_ms", "raw_grab_ms"):
+                s = M.slope([r["delayMs"] for r in rs], [r[k] for r in rs])
+                row[k.replace("_ms", "_per100")] = None if s is None else 100 * s
+            out.append(row)
+    return out
+```
+
+| 변수 | 뜻 |
+|---|---|
+| `ts` | 그 칸에서 모든 분석에 쓰는 시행 (`use`: 연습, 추적 손실, 예측 출발, 이른 출발 제외) |
+| `clear` | 그중 움직임 시작이 분명하고(`exclude` 빈 값) RT가 있는 시행. 놓친 시행 포함 |
+| `grab` | 그중 쥐기까지 가서 MT가 있는 시행 (`use_rtmt`) |
+| 열 `rt_all_ms`, `n_rt_all` | `clear`의 RT 중앙값(ms)과 시행 수 |
+| 열 `grab_share` | `grab` / `clear`. 지연에 따라 크게 바뀌면 쥔 시행 기준 값에 생존 편향이 있다 |
+| 열 `rt_grab_ms`, `mt_grab_ms`, `raw_grab_ms` | 쥔 시행의 RT, MT, RT+MT 중앙값(ms) |
+| 열 `*_per100` | 100 ms 지연당 기울기(ms), `metrics.slope` × 100 |
+
+#### `rating_rows(blocks)` — 평점
+
+역할: 참가자 × 과제 × 지연마다 블록 평점(1–5)을 낸다. 같은 지연을 두 번 평가했으면 평균한다.
+
+원문: `analysis/study.py` (커밋 21b15ca, 238–245행)
+
+```python
+def rating_rows(blocks):
+    """Rating (1-5) per participant x task x delay (the mean if a delay was rated twice)."""
+    out = {}
+    for b in blocks:
+        if b["rating"]:
+            out.setdefault((b["participant"], b["task"], b["delayMs"]), []).append(b["rating"])
+    return [{"participant": p, "task": t, "delayMs": d, "rating": float(np.mean(v))}
+            for (p, t, d), v in sorted(out.items())]
+```
+
+#### `figures(success, timing, out, experimenter)` — 보고서 그림 두 장
+
+역할: 한국어 그림 두 장을 `out`에 쓴다. 한글 글꼴은 Malgun Gothic → NanumGothic → Noto Sans CJK KR 순서로 있는 것을 고른다.
+- `fig_success.png`: 조건마다 합친 성공률과 Wilson 구간(굵은 선), 참가자별 성공률(가는 선, 실험자는 점선).
+- `fig_timing.png`: 이동 막대의 판정 잡기(RT+MT+Δ), 실제 잡기(RT+MT), MT, 모든 시행의 RT. 값은 참가자 중앙값의 평균이고, 막대는 참가자 범위다.
+
+**왜 세로축을 0부터 그리나.** 처음에는 RT와 MT만 180–240 ms 축에 그렸다. 그러자 참가자 사이에서도 흔들리는 ±20 ms가 큰 변화처럼 보였다. 교수님 지적(과장 금지)에 맞춰 0–600 ms로 그리고, 판정 잡기와 실제 잡기를 함께 넣었다. "실제 손은 그대로, 판정만 Δ만큼 늦어짐"이 한눈에 보인다.
+
+원문: `analysis/study.py` (커밋 21b15ca, 259–340행)
+
+```python
+SERIES = {"A_first": "#257DE0", "A_moving": "#F47230", "B": "#00B894"}   # the poster's colors
+
+
+def figures(success, timing, out, experimenter=None):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    for f in ("Malgun Gothic", "NanumGothic", "Noto Sans CJK KR"):
+        if any(f == x.name for x in matplotlib.font_manager.fontManager.ttflist):
+            plt.rcParams["font.family"] = f
+            break
+    plt.rcParams.update({"font.size": 8, "axes.unicode_minus": False})
+    paths = []
+
+    # success vs delay: pooled with Wilson intervals (thick), each participant (thin)
+    fig, ax = plt.subplots(figsize=(3.3, 2.6), dpi=300)
+    for i, c in enumerate(["A_moving", "B", "A_first"]):
+        rs = sorted((r for r in success if r["participant"] == "all" and r["cond"] == c), key=lambda r: r["delayMs"])
+        if not rs:
+            continue
+        x = np.array([r["delayMs"] for r in rs]) + (i - 1) * 1.6
+        y = np.array([100 * r["success"] for r in rs])
+        e = [y - [100 * r["lo"] for r in rs], [100 * r["hi"] for r in rs] - y]
+        for p in sorted({r["participant"] for r in success if r["participant"] != "all"}):
+            ps = sorted((r for r in success if r["participant"] == p and r["cond"] == c), key=lambda r: r["delayMs"])
+            ax.plot([r["delayMs"] for r in ps], [100 * r["success"] for r in ps], color=SERIES[c], lw=0.6,
+                    alpha=0.35, ls=":" if p == experimenter else "-")
+        ax.errorbar(x, y, yerr=e, fmt="-o", color=SERIES[c], lw=1.5, ms=4, capsize=2, elinewidth=0.8,
+                    label=f"{COND_KO[c]} (n={rs[0]['n']}/단계)")
+    lv = sorted({r["delayMs"] for r in success})
+    ax.set_xticks(lv)
+    ax.set_xlabel("더한 손 지연 Δ (ms)")
+    ax.set_ylabel("성공률 (%)")
+    ax.set_ylim(0, 105)
+    ax.grid(axis="y", color="#DDE3EA", lw=0.6)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    ax.legend(fontsize=6, frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2,
+              columnspacing=0.8, handletextpad=0.4)
+    fig.tight_layout(pad=0.3)
+    paths.append(os.path.join(out, "fig_success.png"))
+    fig.savefig(paths[-1])
+    plt.close(fig)
+
+    # task A moving sticks, from 0 ms: the grab the game judged (raw + delay), the real grab (RT + MT), MT, and
+    # RT over every trial with a clear onset (caught or missed). Mean of the participant medians, bars = range.
+    fig, ax = plt.subplots(figsize=(3.3, 2.5), dpi=300)
+    rows = [r for r in timing if r["cond"] == "A_moving"]
+    lv = sorted({r["delayMs"] for r in rows})
+
+    def series(key, add_delay=False):
+        m, lo, hi = [], [], []
+        for d in lv:
+            v = [r[key] + (d if add_delay else 0) for r in rows if r["delayMs"] == d and r[key] is not None]
+            m.append(np.mean(v) if v else np.nan)
+            lo.append(min(v) if v else np.nan)
+            hi.append(max(v) if v else np.nan)
+        return map(np.array, (m, lo, hi))
+
+    for key, add, label, color, style in (("raw_grab_ms", True, "판정 잡기 (RT+MT+Δ)", "#14213D", "--o"),
+                                          ("raw_grab_ms", False, "실제 잡기 (RT+MT)", "#14213D", "-o"),
+                                          ("mt_grab_ms", False, "MT (잡은 시행)", "#F47230", "-s"),
+                                          ("rt_all_ms", False, "RT (모든 시행)", "#5B6880", "-^")):
+        m, lo, hi = series(key, add)
+        ax.errorbar(lv, m, yerr=[m - lo, hi - m], fmt=style, color=color, lw=1.3, ms=3.5, capsize=2,
+                    elinewidth=0.7, mfc="white" if style.startswith("--") else color, label=label)
+    ax.set_xticks(lv)
+    ax.set_ylim(0, 600)
+    ax.set_xlabel("더한 손 지연 Δ (ms)")
+    ax.set_ylabel("시간 (ms, 참가자 중앙값의 평균)")
+    ax.grid(axis="y", color="#DDE3EA", lw=0.6)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    ax.legend(fontsize=6, frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2,
+              columnspacing=0.8, handletextpad=0.4)
+    fig.tight_layout(pad=0.3)
+    paths.append(os.path.join(out, "fig_timing.png"))
+    fig.savefig(paths[-1])
+    plt.close(fig)
+    return paths
+
+
+```
+
+| 변수 | 뜻 |
+|---|---|
+| `SERIES` | 조건 색. 포스터, `figures.py`와 같다 |
+| `x` | 지연에 조건마다 ±1.6 ms를 더한 위치 (구간 막대가 겹치지 않게) |
+| `e` | 구간 막대의 아래·위 길이(%p) |
+| `series(key, add_delay)` | 지연마다 참가자 값의 평균, 최소, 최대. `add_delay`이면 Δ를 더한다(판정 잡기) |
+
+#### `summary(...)`, `main(argv)` — 요약과 실행
+
+역할: `summary`는 블록, 성공률, 모양 비교, 이동 막대 시간, 기울기, 평점을 마크다운 표로 만든다. `main`은 인자를 읽고 `collect` → 표 → (`--experimenter`면 그 참가자 없이 한 번 더) → CSV 7개, `summary.md`, 그림을 쓴다.
+
+원문: `analysis/study.py` (커밋 21b15ca, 351–446행)
+
+```python
+def summary(blocks, success, shapes, timing, slopes, ratings, experimenter):
+    L = ["# Main study summary (analysis/study.py)", ""]
+    parts = sorted({b["participant"] for b in blocks})
+    L.append(f"Participants: {', '.join(parts)}" + (f" ({experimenter} = the experimenter)" if experimenter else ""))
+    L += ["", "## Blocks taken", "", "| participant | planned (of 8) | free blocks | delays |", "|---|---|---|---|"]
+    for p in parts:
+        bs = [b for b in blocks if b["participant"] == p]
+        free = [f"{b['task']} {b['delayMs']}" for b in bs if not b["planBlock"]]
+        L.append(f"| {p} | {sum(1 for b in bs if b['planBlock'])} | {', '.join(free) or '-'} | "
+                 f"{', '.join(str(d) for d in sorted({b['delayMs'] for b in bs}))} |")
+    L += ["", "## Success (every trial after practice; pooled k/n, Wilson 95%; mean and range of participants)", ""]
+    lv = sorted({r["delayMs"] for r in success})
+    L += ["| condition | " + " | ".join(f"{d} ms" for d in lv) + " |", "|---|" + "---|" * len(lv)]
+    for c in CONDS:
+        cells = []
+        for d in lv:
+            r = next((r for r in success if r["participant"] == "all" and r["cond"] == c and r["delayMs"] == d), None)
+            cells.append("-" if not r else f"{pct(r['success'])} ({r['k']}/{r['n']}, {pct(r['lo'])}–{pct(r['hi'])}; "
+                         f"P {pct(r['min_participant'])}–{pct(r['max_participant'])})")
+        L.append(f"| {COND_KO[c]} | " + " | ".join(cells) + " |")
+    L += ["", "## Shape of the success curve (pooled; AIC, lower is better, < 2 apart = no difference)", "",
+          "| set | condition | flat | logistic (slope /100 ms) | step (cut, p_lo → p_hi) | best | slope LR p |",
+          "|---|---|---|---|---|---|---|"]
+    for s in shapes:
+        L.append(f"| {s['set']} | {COND_KO[s['cond']]} | {s['aic_flat']:.1f} | {s['aic_logistic']:.1f} "
+                 f"({s['b_per_100ms']:+.2f}) | {s['aic_step']:.1f} ({s['step_cut_ms']:.0f}/{s['step_cut_ms']:.0f}+, "
+                 f"{pct(s['p_lo'])} → {pct(s['p_hi'])}) | {s['best']} | {s['p_slope']:.3f} |")
+    L += ["", "## Task A moving sticks: timing (participant medians, ms)", "",
+          "| participant | delay | RT all (n) | grabs / clear | RT grab | MT grab | raw grab |", "|---|---|---|---|---|---|---|"]
+    for r in timing:
+        if r["cond"] == "A_moving":
+            L.append(f"| {r['participant']} | {r['delayMs']} | {ms(r['rt_all_ms'])} ({r['n_rt_all']}) | "
+                     f"{r['n_grab']}/{r['n_rt_all']} | {ms(r['rt_grab_ms'])} | {ms(r['mt_grab_ms'])} | {ms(r['raw_grab_ms'])} |")
+    L += ["", "## Slopes over the delay (ms per 100 ms of delay)", "",
+          "| participant | condition | RT all | RT grab | MT grab | raw grab |", "|---|---|---|---|---|---|"]
+    f = lambda v: "-" if v is None else f"{v:+.0f}"  # noqa: E731
+    for s in slopes:
+        L.append(f"| {s['participant']} | {COND_KO[s['cond']]} | {f(s['rt_all_per100'])} | {f(s['rt_grab_per100'])} | "
+                 f"{f(s['mt_grab_per100'])} | {f(s['raw_grab_per100'])} |")
+    L += ["", "## Ratings (1–5)", "", "| participant | task | " + " | ".join(f"{d}" for d in lv) + " |",
+          "|---|---|" + "---|" * len(lv)]
+    for p in parts:
+        for t in ("A", "B"):
+            vals = {r["delayMs"]: r["rating"] for r in ratings if r["participant"] == p and r["task"] == t}
+            L.append(f"| {p} | {t} | " + " | ".join(f"{vals[d]:.0f}" if d in vals else "-" for d in lv) + " |")
+    return "\n".join(L) + "\n"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("path", help="data/ (or one participant folder)")
+    ap.add_argument("-o", "--out", help="output folder (default analysis/tables/main)")
+    ap.add_argument("--experimenter", help="participant id of the experimenter: results are also given without them")
+    ap.add_argument("--with-pilot", action="store_true")
+    ap.add_argument("--no-figures", action="store_true")
+    a = ap.parse_args(argv)
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    out = a.out or os.path.join(os.path.dirname(os.path.abspath(__file__)), "tables", "main")
+    os.makedirs(out, exist_ok=True)
+    trials, blocks = collect(a.path, a.with_pilot)
+    if not trials:
+        print("no trials under", a.path)
+        return 1
+    parts = sorted({t["participant"] for t in trials})
+    success = success_rows(trials)
+    shapes = shape_rows(success, "all")
+    if a.experimenter and a.experimenter in parts:
+        rest = [p for p in parts if p != a.experimenter]
+        success_wo = success_rows(trials, rest)
+        shapes += shape_rows(success_wo, "without " + a.experimenter)
+        write_csv(success_wo, os.path.join(out, "success_without_experimenter.csv"))
+    timing = timing_rows(trials)
+    slopes = timing_slopes(timing)
+    ratings = rating_rows(blocks)
+    write_csv(blocks, os.path.join(out, "blocks.csv"))
+    write_csv(success, os.path.join(out, "success.csv"))
+    write_csv(shapes, os.path.join(out, "shape.csv"))
+    write_csv(timing, os.path.join(out, "timing.csv"))
+    write_csv(slopes, os.path.join(out, "timing_slopes.csv"))
+    write_csv(ratings, os.path.join(out, "ratings.csv"))
+    text = summary(blocks, success, shapes, timing, slopes, ratings, a.experimenter)
+    with open(os.path.join(out, "summary.md"), "w", encoding="utf-8") as fh:
+        fh.write(text)
+    if not a.no_figures:
+        for p in figures(success, timing, out, a.experimenter):
+            print("figure", p)
+    print(text)
+    print("tables ->", out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+| 인자·출력 | 뜻 |
+|---|---|
+| `path` | `data` (참가자 폴더 하나도 됨) |
+| `-o` | 출력 폴더. 기본 `analysis/tables/main` |
+| `--experimenter P2` | 그 참가자를 뺀 성공률(`success_without_experimenter.csv`)과 모양 비교(`shape.csv`의 "without P2" 줄)를 더 낸다 |
+| 출력 | `blocks.csv`, `success.csv`, `shape.csv`, `timing.csv`, `timing_slopes.csv`, `ratings.csv`, `summary.md`, `fig_success.png`, `fig_timing.png` |
+
+#### 검사 — `analysis/tests/test_study.py`
+
+결과: 13/13 통과. 기존 `test_metrics.py`도 19/19 그대로다.
+1. `wilson`: 교과서 값(0/10 → 0–27.8%, 5/10 → 23.7–76.3%, 10/10 → 72.2–100%), n = 0.
+2. `fit_logistic`: 큰 시행 수에서 알려진 직선(a = 0.8, b = −0.02)을 되찾는다. 평평한 데이터는 기울기 0이다.
+3. `fit_step`: 계단 데이터의 꺾는 점(50 ms, 80% → 20%)을 찾는다. `shape`는 계단 데이터에서 step, 직선 데이터에서 logistic, 평평한 데이터에서 flat을 고른다.
+4. `taken_blocks`: 손으로 쓴 세션에서 다음을 확인한다.
+   - 끝까지 한 블록만 넣는다.
+   - 계획 블록은 마지막 실행만 넣는다.
+   - 끝까지 한 자유 블록(B 75 ms)은 넣고, 시행 0개로 멈춘 자유 블록은 뺀다.
+   - 평점이 제 블록에 붙는다.
+
+원문: `analysis/tests/test_study.py` (커밋 21b15ca, 전체)
+
+```python
+"""Checks of analysis/study.py (main-study analysis, 2026-12-19).
+
+    python analysis/tests/test_study.py            (from the repo root; no node needed)
+
+1. wilson(): the textbook values (Wilson 1927 / Newcombe 1998: 0/10 -> 0-27.8%, 5/10 -> 23.7-76.3%,
+   10/10 -> 72.2-100%)
+2. fit_logistic(): recovers a known line from large counts; flat counts give slope 0
+3. fit_step(): finds the cut of counts made as a step; shape() prefers step there and logistic on a line
+4. taken_blocks(): only complete blocks, the last run of a planned block, free blocks kept (a written session)
+"""
+import json
+import math
+import os
+import shutil
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import study as S  # noqa: E402
+
+fails = []
+
+
+def check(name, ok, info=""):
+    print(f"  [{'OK ' if ok else 'FAIL'}] {name}" + (f"  ({info})" if info else ""))
+    if not ok:
+        fails.append(name)
+
+
+print("1. wilson")
+for (k, n), (lo, hi) in {(0, 10): (0.0, 0.2775), (5, 10): (0.2366, 0.7634), (10, 10): (0.7225, 1.0)}.items():
+    a, b = S.wilson(k, n)
+    check(f"{k}/{n}", abs(a - lo) < 5e-4 and abs(b - hi) < 5e-4, f"{a:.4f}-{b:.4f}")
+check("n = 0", S.wilson(0, 0) == (None, None))
+
+print("2. fit_logistic")
+d = [0, 25, 50, 75, 100]
+n = [100000] * 5
+k = [round(nn / (1 + math.exp(-(0.8 - 0.02 * x)))) for x, nn in zip(d, n)]
+a, b, _ = S.fit_logistic(d, k, n)
+check("recovers a = 0.8, b = -0.02", abs(a - 0.8) < 0.01 and abs(b + 0.02) < 2e-4, f"a {a:.4f}, b {b:.5f}")
+a, b, _ = S.fit_logistic(d, [30] * 5, [60] * 5)
+check("flat counts: slope 0", abs(b) < 1e-9, f"b {b:.2e}")
+
+print("3. fit_step / shape")
+step_k, nn = [80, 80, 80, 20, 20], [100] * 5
+c, p_lo, p_hi, _ = S.fit_step(d, step_k, nn)
+check("cut after 50 ms, 80% -> 20%", c == 50 and abs(p_lo - 0.8) < 1e-9 and abs(p_hi - 0.2) < 1e-9, f"{c}, {p_lo}, {p_hi}")
+check("step counts: step wins", S.shape(d, step_k, nn)["best"] == "step")
+line_k = [round(1000 * (0.8 - 0.004 * x)) for x in d]
+check("line counts: logistic wins", S.shape(d, line_k, [1000] * 5)["best"] == "logistic")
+check("flat counts: flat wins", S.shape(d, [500] * 5, [1000] * 5)["best"] == "flat")
+
+print("4. taken_blocks")
+tmp = tempfile.mkdtemp()
+try:
+    lines = []
+
+    def block(b, plan, task, delay, complete, rating=None):
+        lines.append({"type": "block_start", "block": b, "planBlock": plan, "task": task, "delayMs": delay})
+        lines.append({"type": "block_end", "block": b, "planBlock": plan, "complete": complete})
+        if rating:
+            lines.append({"type": "rating", "block": b, "rating": rating})
+
+    block(1, 1, "sticks", 0, True, 2)       # planned 1, run again later -> left out
+    block(2, 2, "sticks", 25, False)        # stopped early -> left out
+    block(3, 1, "sticks", 0, True, 1)       # the last run of planned 1 -> taken
+    block(4, 2, "sticks", 25, True, 1)      # taken
+    block(5, None, "tricatch", 75, False)   # free, stopped at once -> left out
+    block(6, None, "tricatch", 75, True, 3)  # free, complete -> taken
+    with open(os.path.join(tmp, "trials.jsonl"), "w", encoding="utf-8") as f:
+        f.write("\n".join(json.dumps(x) for x in lines) + "\n")
+    got = S.taken_blocks(tmp)
+    check("blocks 3, 4, 6", sorted(got) == [3, 4, 6], str(sorted(got)))
+    check("block 6 is task B 75 ms, rating 3", got.get(6) == (None, "B", 75, 3), str(got.get(6)))
+    check("block 3 keeps its own rating", got.get(3) == (1, "A", 0, 1), str(got.get(3)))
+finally:
+    shutil.rmtree(tmp)
+
+print("\n" + ("all checks passed" if not fails else f"{len(fails)} FAILED: {fails}"))
+sys.exit(1 if fails else 0)
+```
 
 ---
 
